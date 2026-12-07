@@ -507,8 +507,12 @@
   <div class="controls-row">
     <div class="period-label" id="ad-periodLabel">기간: –</div>
     <div class="seg" id="ad-presetSeg">
+      <button data-p="mtd">이번 달</button>
+      <button data-p="lastmonth">저번 달</button>
       <button data-p="1">최근 1일</button>
       <button data-p="7" class="active">7일</button>
+      <button data-p="14">14일</button>
+      <button data-p="30">30일</button>
       <button data-p="all">전체</button>
     </div>
     <div class="date-range">
@@ -828,7 +832,10 @@ function aggregate(accFilter, osSel){   // osSel: 'merged' | 'all' | 'Android' |
 function applyPreset(p){
   activePreset=p;
   const n=DATA.dates.length;
-  eI=n-1; sI=(p==='all') ? 0 : Math.max(0, n-parseInt(p,10));
+  eI=n-1;
+  if(p==='mtd'){ const ym=DATA.dates[n-1].slice(0,7); sI=DATA.dates.findIndex(d=>d.slice(0,7)===ym); }
+  else if(p==='lastmonth'){ const r=lastMonthRangeOf(DATA.dates); if(r){ sI=r[0]; eI=r[1]; } else sI=0; }
+  else sI=(p==='all') ? 0 : Math.max(0, n-parseInt(p,10));
   document.querySelectorAll('#ad-presetSeg button').forEach(b=>b.classList.toggle('active', b.dataset.p===p));
   const ds=periodDates(sI,eI);
   document.getElementById('ad-periodLabel').textContent = `기간: ${ds[0]} ~ ${ds[ds.length-1]} (${ds.length}일)`;
@@ -1844,6 +1851,109 @@ function refreshData(){
 }
 setInterval(refreshData, REFRESH_MINUTES * 60 * 1000);
 document.getElementById('ad-refreshBtn').addEventListener('click', refreshData);
+</script>
+
+<!-- 기간 선택 보조: ◀ ▶ 한 달씩 이동 + 일/월 단위 선택 (모든 .date-range에 자동으로 붙음) -->
+<style>
+  .date-range input[type="month"]{
+    font-family:var(--mono);font-size:12.5px;color:var(--text);
+    background:var(--surface-2);border:1px solid var(--border);border-radius:7px;
+    padding:5px 8px;color-scheme:dark;cursor:pointer;
+  }
+  .date-range .mnav-btn{
+    font-family:var(--mono);font-size:12px;color:var(--text-dim);line-height:1;
+    background:var(--surface-2);border:1px solid var(--border);border-radius:7px;
+    padding:7px 9px;cursor:pointer;
+  }
+  .date-range .mnav-btn:hover:not(:disabled){color:var(--text);}
+  .date-range .mnav-btn:disabled{opacity:.35;cursor:default;}
+  .date-range .mnav-mode{margin-left:4px;}
+  .date-range .mnav-mode button{padding:5px 9px;}
+</style>
+<script>
+(function(){
+  const pad = n => String(n).padStart(2, '0');
+  const ymOf = d => (d || '').slice(0, 7);
+  const addMonth = (ym, k) => {
+    let [y, m] = ym.split('-').map(Number); m += k;
+    while (m > 12){ m -= 12; y++; } while (m < 1){ m += 12; y--; }
+    return y + '-' + pad(m);
+  };
+  const monthStart = ym => ym + '-01';
+  const monthEnd = ym => { const [y, m] = ym.split('-').map(Number); return ym + '-' + pad(new Date(y, m, 0).getDate()); };
+  const VALUE = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value');
+
+  function attach(box){
+    const ins = box.querySelectorAll('input[type="date"]');
+    if (ins.length !== 2 || box.dataset.mnav) return;
+    box.dataset.mnav = '1';
+    const si = ins[0], ei = ins[1];
+
+    const mk = (tag, props) => Object.assign(document.createElement(tag), props);
+    const prev = mk('button', {type: 'button', className: 'mnav-btn', textContent: '◀', title: '이전 달'});
+    const next = mk('button', {type: 'button', className: 'mnav-btn', textContent: '▶', title: '다음 달'});
+    const ms = mk('input', {type: 'month'}); ms.setAttribute('aria-label', '시작 월');
+    const me = mk('input', {type: 'month'}); me.setAttribute('aria-label', '종료 월');
+    ms.style.display = me.style.display = 'none';
+    const mode = mk('div', {className: 'seg mnav-mode'});
+    mode.innerHTML = '<button type="button" data-m="day" class="active">일</button><button type="button" data-m="month">월</button>';
+    mode.title = '일 단위 / 월 단위로 기간 선택';
+    box.insertBefore(prev, si);
+    si.after(ms); ei.after(me);
+    box.appendChild(next); box.appendChild(mode);
+
+    // 날짜를 바꾸고 원래 화면 코드가 듣는 change 이벤트를 보낸다 (데이터가 있는 날로 맞추는 건 원래 코드가 함)
+    const apply = (a, b) => { VALUE.set.call(si, a); VALUE.set.call(ei, b); si.dispatchEvent(new Event('change', {bubbles: true})); };
+
+    function sync(){
+      const s = si.value, e = ei.value;
+      const lo = ymOf(si.min || ei.min), hi = ymOf(ei.max || si.max);
+      ms.min = me.min = lo; ms.max = me.max = hi;
+      ms.value = ymOf(s); me.value = ymOf(e);
+      const base = (ymOf(s) === ymOf(e) || !e) ? ymOf(s) : ymOf(e);
+      prev.disabled = !base || (lo && addMonth(base, -1) < lo);
+      next.disabled = !base || (hi && addMonth(base, 1) > hi);
+    }
+    // 원래 코드가 프리셋 등으로 날짜를 바꿀 때도 월 표시·버튼 상태를 맞춘다
+    let queued = false;
+    const later = () => { if (!queued){ queued = true; Promise.resolve().then(() => { queued = false; sync(); }); } };
+    [si, ei].forEach(inp => Object.defineProperty(inp, 'value', {
+      configurable: true,
+      get(){ return VALUE.get.call(this); },
+      set(v){ VALUE.set.call(this, v); later(); },
+    }));
+    si.addEventListener('change', later); ei.addEventListener('change', later);
+
+    const step = k => {
+      const s = si.value, e = ei.value;
+      const base = (ymOf(s) === ymOf(e) || !e) ? ymOf(s) : ymOf(e);
+      if (!base) return;
+      const t = addMonth(base, k);
+      apply(monthStart(t), monthEnd(t));
+    };
+    prev.addEventListener('click', () => step(-1));
+    next.addEventListener('click', () => step(1));
+
+    const onMonth = () => {
+      let a = ms.value || me.value, b = me.value || ms.value;
+      if (!a) return;
+      if (a > b){ const t = a; a = b; b = t; }
+      apply(monthStart(a), monthEnd(b));
+    };
+    ms.addEventListener('change', onMonth); me.addEventListener('change', onMonth);
+
+    mode.addEventListener('click', ev => {
+      const b = ev.target.closest('button'); if (!b) return;
+      const isMonth = b.dataset.m === 'month';
+      mode.querySelectorAll('button').forEach(x => x.classList.toggle('active', x === b));
+      si.style.display = ei.style.display = isMonth ? 'none' : '';
+      ms.style.display = me.style.display = isMonth ? '' : 'none';
+      sync();
+    });
+    sync();
+  }
+  document.querySelectorAll('.date-range').forEach(attach);
+})();
 </script>
 </body>
 </html>
