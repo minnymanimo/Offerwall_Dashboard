@@ -88,6 +88,8 @@
   .seg button:hover{color:var(--text);}
   .seg button.active{background:var(--accent-soft);color:var(--accent);font-weight:700;}
   .seg button:focus-visible{outline:2px solid var(--accent);outline-offset:-2px;}
+  .seg button:disabled{opacity:.35;cursor:default;}
+  .cur-seg button{padding:5px 10px;}
   .date-range{display:flex;align-items:center;gap:6px;}
   .date-range input[type="date"]{
     font-family:var(--mono);font-size:12.5px;color:var(--text);
@@ -440,6 +442,7 @@
         생성 시각: <span id="ad-generatedAt">–</span>
       </div>
       <div class="refresh-row">
+        <div class="seg cur-seg" id="ad-curSeg" title="정산금액·CPC·eCPM 통화"><button data-cur="KRW">₩ 원화</button><button data-cur="USD">$ 달러</button></div>
         <span id="ad-refreshIndicator"></span>
         <button id="ad-refreshBtn">지금 새로고침</button>
       </div>
@@ -1446,7 +1449,7 @@ function initPage(payload){
   if (osScatter !== 'merged' && osScatter !== 'all' && !osSet.has(osScatter)) osScatter = 'merged';
   document.querySelectorAll('#ad-osSegScatter button').forEach(b => b.classList.toggle('active', b.dataset.os === osScatter));
   document.querySelectorAll('#ad-osSegHeat button').forEach(b => b.classList.toggle('active', b.dataset.os === osHeat));
-  MONEY_IS_USD = payload.fxAvailable === false;
+  MONEY_IS_USD = payload.fxAvailable === false || !!payload._usdView;
   renderDataChecks(payload);
   // 계정 버튼은 데이터에 있는 계정만 보인다 (예: Blomics는 연동 후 데이터가 생겨야 나타남).
   // 지금 고른 계정이 사라졌으면 '전체'로 되돌린다.
@@ -1818,6 +1821,33 @@ const AdDaily = makeDailyOverview({
   moneyFmt: () => fmtMoneyPlain && (v => v == null ? '–' : fmtMoneyPlain(v)),
 });
 
+
+// ---- 원화 / 달러 보기 ----
+// 원본이 달러인 매체라 JSON에 날짜별 환율(fxRates)이 같이 온다. 달러 보기 = 원화 금액 ÷ 그날 환율.
+// (환율 조회에 실패한 날의 JSON은 처음부터 달러라 원화 보기가 없다)
+let CUR_VIEW = (() => { try { return localStorage.getItem('moneyView') === 'USD' ? 'USD' : 'KRW'; } catch (e) { return 'KRW'; } })();
+let RAW_PAYLOAD = null;
+function toUsdView(p){
+  if (!p || p.fxAvailable === false || !Array.isArray(p.fxRates)) return p;
+  const r = p.fxRates;
+  const conv = a => a && a.map((v, i) => v == null ? null : (r[i] ? v / r[i] : null));
+  return Object.assign({}, p, {_usdView: true, placements: (p.placements || []).map((pl => Object.assign({}, pl, {byNet: Object.fromEntries(Object.entries(pl.byNet || {}).map(([k, c]) => [k, Object.assign({}, c, {revenue: conv(c.revenue)})]))})))});
+}
+function viewPayload(p){ return CUR_VIEW === 'USD' ? toUsdView(p) : p; }
+function renderCurSeg(p){
+  const seg = document.getElementById('ad-curSeg');
+  if (!seg) return;
+  const native = p && p.fxAvailable === false;              // 환율 실패: 이미 달러
+  const can = p && (native || Array.isArray(p.fxRates));   // 예전 JSON엔 환율이 없어 숨김
+  seg.style.display = can ? '' : 'none';
+  const cur = native ? 'USD' : CUR_VIEW;
+  seg.querySelectorAll('button').forEach(b => {
+    b.classList.toggle('active', b.dataset.cur === cur);
+    b.disabled = native && b.dataset.cur === 'KRW';
+    b.title = b.disabled ? '환율 조회에 실패해 달러 원본만 있습니다' : '';
+  });
+}
+
 function loadData(){
   return fetch('./adop.json?t=' + Date.now(), {cache:'no-store'}).then(res => {
     if (!res.ok) throw new Error('adop.json 요청 실패: HTTP ' + res.status);
@@ -1833,7 +1863,7 @@ function applyShared(payload){
   document.getElementById('ad-generatedAt').textContent = (payload && payload.generatedAt) || '–';
 }
 
-loadData().then(p => { applyShared(p); AdopDetail.init(p); AdDaily.init(p); })
+loadData().then(p => { RAW_PAYLOAD = p; const v = viewPayload(p); applyShared(v); AdopDetail.init(v); AdDaily.init(v); renderCurSeg(p); })
   .catch(err => {
     document.getElementById('ad-generatedAt').textContent = '로드 실패';
     console.error('initial load failed:', err);
@@ -1846,11 +1876,19 @@ function refreshData(){
   refreshing = true;
   const ind = document.getElementById('ad-refreshIndicator');
   ind.textContent = '갱신 중…';
-  loadData().then(p => { applyShared(p); AdopDetail.reinit(p); AdDaily.reinit(p); ind.textContent=''; refreshing=false; })
+  loadData().then(p => { RAW_PAYLOAD = p; const v = viewPayload(p); applyShared(v); AdopDetail.reinit(v); AdDaily.reinit(v); renderCurSeg(p); ind.textContent=''; refreshing=false; })
     .catch(() => { ind.textContent='갱신 실패'; refreshing=false; });
 }
 setInterval(refreshData, REFRESH_MINUTES * 60 * 1000);
 document.getElementById('ad-refreshBtn').addEventListener('click', refreshData);
+document.getElementById('ad-curSeg').addEventListener('click', ev => {
+  const b = ev.target.closest('button');
+  if (!b || b.disabled || !RAW_PAYLOAD || b.dataset.cur === CUR_VIEW) return;
+  CUR_VIEW = b.dataset.cur;
+  try { localStorage.setItem('moneyView', CUR_VIEW); } catch (e) {}
+  const v = viewPayload(RAW_PAYLOAD);
+  AdopDetail.reinit(v); AdDaily.reinit(v); renderCurSeg(RAW_PAYLOAD);
+});
 </script>
 
 <!-- 기간 선택 보조: ◀ ▶ 한 달씩 이동 + 일/월 단위 선택 (모든 .date-range에 자동으로 붙음) -->
