@@ -885,6 +885,13 @@ APCORN_MAP_SHEET = 'APCORN_SSP_ID'
 APCORN_MAP_COLS = {'pid': 'Placement iD', 'name': '내용', 'os': 'OS'}
 
 
+def fx_rates_list(dates, rate_by_date, fx_available):
+    """날짜별 USD/KRW 환율(dates와 같은 순서). 화면에서 원화 금액을 달러로 되돌려 보여줄 때 쓴다."""
+    if not fx_available:
+        return None
+    return [round(rate_by_date[d], 4) if rate_by_date.get(d) else None for d in dates]
+
+
 def build_apcorn_ssp_payload(fetch_fn=None, fetch_fx_fn=None):
     """APCORN SSP 지면별 일자 매트릭스.
 
@@ -969,7 +976,8 @@ def build_apcorn_ssp_payload(fetch_fn=None, fetch_fx_fn=None):
     placements.sort(key=lambda p: -sum(v for v in p['revenue'] if v is not None))
 
     return {'dates': dates, 'placements': placements, 'unmappedIds': sorted(unmapped),
-            'fxAvailable': fx_available, 'generatedAt': now_str()}
+            'fxAvailable': fx_available, 'fxRates': fx_rates_list(dates, rate_by_date, fx_available),
+            'generatedAt': now_str()}
 
 
 # ---------------------------------------------------------------------------
@@ -1382,7 +1390,8 @@ def build_adop_payload(fetch_fn=None, fetch_fx_fn=None, summary_fn=None):
     return {'dates': dates, 'accounts': active_accounts,
             'networks': networks, 'placements': placements, 'reconcile': reconcile,
             'duplicateRows': dup_total, 'loaded': loaded,
-            'fxAvailable': fx_available, 'generatedAt': now_str()}
+            'fxAvailable': fx_available, 'fxRates': fx_rates_list(dates, rate_by_date, fx_available),
+            'generatedAt': now_str()}
 
 
 if __name__ == '__main__':
