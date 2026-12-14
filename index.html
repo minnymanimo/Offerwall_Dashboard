@@ -914,11 +914,26 @@ function renderTrend(){
           titleFont: {family:"'JetBrains Mono',monospace", size:12.5},
           bodyFont: {family:"'JetBrains Mono',monospace", size:12.5},
           padding: 11,
+          // 매출 큰 순서로 정렬, 각 업체 비중(%)과 합계 표시. 데이터 없는 업체는 맨 아래
+          itemSort: (a, b) => (b.parsed.y ?? -Infinity) - (a.parsed.y ?? -Infinity),
+          footerFont: {family:"'JetBrains Mono',monospace", size:12.5, weight:'600'},
+          footerColor: '#e8e6f3',
+          footerMarginTop: 8,
           callbacks: {
             title: (items) => R.titles[items[0].dataIndex],
+            footer: (items) => {
+              const vals = items.map(it => it.parsed.y).filter(v => v !== null && v !== undefined);
+              if (vals.length < 2) return '';
+              return `합계: ₩${fmt(vals.reduce((a, b) => a + b, 0))}`;
+            },
             label: (item) => {
               if (item.parsed.y === null) return `${item.dataset.label}: 데이터 없음`;
-              let s = `${item.dataset.label}: ₩${fmt(item.parsed.y)}`;
+              const tot = item.chart.data.datasets.reduce((sum, d, k) => {
+                const v = d.data[item.dataIndex];
+                return sum + (item.chart.isDatasetVisible(k) && v != null ? v : 0);
+              }, 0);
+              const pct = tot > 0 ? ` · ${(item.parsed.y / tot * 100).toFixed(1)}%` : '';
+              let s = `${item.dataset.label}: ₩${fmt(item.parsed.y)}${pct}`;
               const usd = item.dataset._usd;
               if (usd && usd[item.dataIndex] !== null && usd[item.dataIndex] !== undefined){
                 s += ` ($${numFmt2.format(usd[item.dataIndex])})`;
