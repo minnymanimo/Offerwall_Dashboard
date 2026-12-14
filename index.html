@@ -898,8 +898,30 @@ function renderTrend(){
     ? datasets.map(d => Object.assign({}, d, {type: 'bar', backgroundColor: d.borderColor, borderWidth: 0,
         borderRadius: 4, maxBarThickness: 34, segment: undefined, pointStyle: undefined}))
     : datasets;
+  // 툴팁이 보고 있는 날짜를 가리지 않도록: 커서가 그래프 왼쪽 절반이면 툴팁은 오른쪽 위 구석, 오른쪽 절반이면 왼쪽 위 구석에 띄운다
+  if (!Chart.Tooltip.positioners.awayFromCursor){
+    Chart.Tooltip.positioners.awayFromCursor = function(items){
+      if (!items.length) return false;
+      const ca = this.chart.chartArea, x = items[0].element.x;
+      return x < (ca.left + ca.right) / 2
+        ? {x: ca.right, y: ca.top, xAlign: 'right', yAlign: 'top'}
+        : {x: ca.left,  y: ca.top, xAlign: 'left',  yAlign: 'top'};
+    };
+  }
+  // 커서가 가리키는 날짜에 세로 점선을 그어 어디를 보고 있는지 표시
+  const hoverLine = {
+    id: 'hoverLine',
+    afterDatasetsDraw(chart){
+      const act = chart.tooltip && chart.tooltip.getActiveElements();
+      if (!act || !act.length) return;
+      const x = act[0].element.x, ca = chart.chartArea, c = chart.ctx;
+      c.save(); c.setLineDash([4, 4]); c.strokeStyle = 'rgba(232,230,243,.45)'; c.lineWidth = 1;
+      c.beginPath(); c.moveTo(x, ca.top); c.lineTo(x, ca.bottom); c.stroke(); c.restore();
+    },
+  };
   trendChart = new Chart(ctx, {
     type: asBar ? 'bar' : 'line',
+    plugins: [hoverLine],
     data: {labels: R.ticks, datasets: drawSets},
     options: {
       responsive: true,
@@ -908,15 +930,19 @@ function renderTrend(){
       plugins: {
         legend: { display: false },
         tooltip: {
-          backgroundColor: '#1e1e2c',
+          position: 'awayFromCursor',
+          caretSize: 0,
+          boxWidth: 9, boxHeight: 9, boxPadding: 4,
+          bodySpacing: 3,
+          backgroundColor: 'rgba(30,30,44,.94)',
           borderColor: '#33334a',
           borderWidth: 1,
-          titleFont: {family:"'JetBrains Mono',monospace", size:12.5},
-          bodyFont: {family:"'JetBrains Mono',monospace", size:12.5},
-          padding: 11,
+          titleFont: {family:"'JetBrains Mono',monospace", size:12},
+          bodyFont: {family:"'JetBrains Mono',monospace", size:11.5},
+          padding: 9,
           // 매출 큰 순서로 정렬, 각 업체 비중(%)과 합계 표시. 데이터 없는 업체는 맨 아래
           itemSort: (a, b) => (b.parsed.y ?? -Infinity) - (a.parsed.y ?? -Infinity),
-          footerFont: {family:"'JetBrains Mono',monospace", size:12.5, weight:'600'},
+          footerFont: {family:"'JetBrains Mono',monospace", size:12, weight:'600'},
           footerColor: '#e8e6f3',
           footerMarginTop: 8,
           callbacks: {
