@@ -5,6 +5,7 @@
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <script src="./vendor/chart.umd.min.js"></script>
+<script src="./placement-shots.js"></script>
 <style>
 
   :root{
@@ -1670,6 +1671,7 @@ function renderDrillRow(id){
   const colCount = 1 + METRICS.filter(m=>m.key!=='name').length;
   return `<tr class="drill-row"><td colspan="${colCount}"><div class="drill-box">
     <div class="drill-title">${p.name} · 일자별 수치 (${ds[0]} ~ ${ds[ds.length-1]})</div>
+    ${window.placementShotHtml ? placementShotHtml(p.name) : ''}
     <table class="daily"><thead><tr><th>날짜</th><th>노출수</th><th>클릭수</th><th>CTR</th><th>CPC</th><th>정산금액</th><th>eCPM</th></tr></thead>
     <tbody>${rowsHtml}</tbody></table>
   </div></td></tr>`;
