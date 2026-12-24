@@ -1394,6 +1394,45 @@ def build_adop_payload(fetch_fn=None, fetch_fx_fn=None, summary_fn=None):
             'generatedAt': now_str()}
 
 
+# ---------------------------------------------------------------------------
+# NBT 애디슨 상세 — nbt.json (단계별 지표, 2026-12)
+# ---------------------------------------------------------------------------
+# 총매출과 지급 리워드는 파일에 싣지 않는다. 저장소가 공개라 리워드 비율이 드러나기 때문.
+# 대신 통합 매출과 같은 값(매출 - 지급 리워드 = 티머니 몫)만 넣는다.
+# 머리글은 글자 그대로 맞춘다. read_sheet_rows_flex는 괄호를 떼고 비교해서
+# '참여'와 '참여(유니크)'를 같은 칸으로 읽기 때문에 여기서는 쓰지 않는다.
+ADISON_COLS = {
+    'date': '날짜', 'imp': '노출', 'clk': '클릭', 'part': '참여',
+    'uniq': '참여(유니크)', 'act': '액션', 'gross': '매출', 'reward': '지급 리워드',
+}
+
+
+def build_nbt_payload(fetch_fn=None):
+    by_date = {}
+    cols, raw = (fetch_fn or fetch_sheet_rows)('NBT_Adison')
+    cols = [str(c).strip() for c in cols]
+    missing = [h for h in ADISON_COLS.values() if h not in cols]
+    if missing:
+        raise RuntimeError('NBT_Adison 탭에 머리글이 없습니다: %s' % ', '.join(missing))
+    idx = {k: cols.index(h) for k, h in ADISON_COLS.items()}
+    rows = [{k: (r[i] if i < len(r) else None) for k, i in idx.items()} for r in raw]
+    for r in rows:
+        d = normalize_date(r.get('date'))
+        if not d:
+            continue
+        v = {k: _num_or_none(r.get(k)) for k in ('imp', 'clk', 'part', 'uniq', 'act', 'gross', 'reward')}
+        if v['gross'] is None or v['reward'] is None:
+            continue
+        v['net'] = v['gross'] - v['reward']
+        by_date[d] = v   # 같은 날짜가 여러 줄이면 마지막 줄 사용
+    keys = sorted(by_date)
+    dates = build_date_range(keys[0], keys[-1]) if keys else []
+    return {'dates': dates,
+            'adison': {k: [by_date[d][k] if d in by_date else None for d in dates]
+                       for k in ('imp', 'clk', 'part', 'uniq', 'act', 'net')},
+            'generatedAt': now_str()}
+
+
 if __name__ == '__main__':
     payload = build_payload()
     with open('data.json', 'w', encoding='utf-8') as f:
@@ -1459,3 +1498,14 @@ if __name__ == '__main__':
                 x['account'], x['date'], x['summary'], x['raw']))
     except Exception as e:
         print('  ! adop.json 생성 실패: %s' % e)
+
+    # NBT 애디슨 상세. ADOP와 마찬가지로 실패해도 다른 JSON은 그대로 둔다.
+    try:
+        ow = build_nbt_payload()
+        if not ow['dates']:
+            raise RuntimeError('NBT_Adison 탭에서 읽은 행이 없습니다')
+        with open('nbt.json', 'w', encoding='utf-8') as f:
+            json.dump(ow, f, ensure_ascii=False)
+        print('wrote nbt.json: %s ~ %s' % (ow['dates'][0], ow['dates'][-1]))
+    except Exception as e:
+        print('  ! nbt.json 생성 실패: %s' % e)
