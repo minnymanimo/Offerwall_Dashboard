@@ -1,0 +1,712 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<base target="_top">
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>NBT 애디슨 상세</title>
+<script src="./vendor/chart.umd.min.js"></script>
+<style>
+
+
+  :root{
+    --bg:#0b0b11;
+    --surface:#15151f;
+    --surface-2:#1b1b28;
+    --border:#282836;
+    --text:#eceaf4;
+    --text-dim:#a4a1b5;
+    --text-faint:#8a87a3;
+    --accent:#8b6fff;
+    --accent-soft:rgba(139,111,255,0.14);
+    --c-metric:#60a5fa;
+    --up:#5ee6a4;
+    --down:#f6789e;
+    --mono:ui-monospace,SFMono-Regular,'SF Mono',Menlo,Consolas,'Cascadia Mono','Liberation Mono',monospace;
+    --sans:-apple-system,BlinkMacSystemFont,'Segoe UI',Pretendard,Roboto,'Helvetica Neue',Arial,'Apple SD Gothic Neo','Malgun Gothic','Noto Sans KR',sans-serif;
+  }
+  *{box-sizing:border-box;}
+  body{
+
+  /* 표·차트의 숫자가 자리수마다 폭이 달라 세로로 안 맞는 걸 방지 */
+  body{font-variant-numeric:tabular-nums;font-feature-settings:'tnum' 1;}
+    margin:0;
+    background:
+      radial-gradient(ellipse 900px 500px at 15% -10%, rgba(139,111,255,0.10), transparent 60%),
+      var(--bg);
+    color:var(--text);
+    font-family:var(--sans);
+    -webkit-font-smoothing:antialiased;
+  }
+  .wrap{max-width:1180px;margin:0 auto;padding:40px 24px 64px;}
+
+  .pagenav{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:20px;}
+  .pagenav a{
+    font-family:var(--mono);font-size:13px;color:var(--text-dim);text-decoration:none;
+    background:var(--surface);border:1px solid var(--border);border-radius:8px;
+    padding:7px 14px;transition:border-color .12s ease, color .12s ease;
+  }
+  .pagenav a:hover{color:var(--text);border-color:var(--accent);}
+  .pagenav a.active{color:var(--accent);border-color:var(--accent);background:var(--accent-soft);font-weight:700;}
+
+  header{
+    display:flex;justify-content:space-between;align-items:flex-end;flex-wrap:wrap;gap:16px;
+    padding-bottom:22px;margin-bottom:24px;border-bottom:1px solid var(--border);
+  }
+  .eyebrow{
+    font-family:var(--mono);font-size:12.5px;letter-spacing:0.16em;color:var(--accent);
+    text-transform:uppercase;margin-bottom:10px;
+  }
+  h1{font-size:26px;font-weight:700;margin:0 0 6px;letter-spacing:-0.01em;}
+  .subtitle{font-size:14.5px;color:var(--text-dim);}
+  .subtitle b{color:var(--text);font-weight:600;}
+  .meta-box{font-family:var(--mono);font-size:13px;color:var(--text-dim);text-align:right;line-height:1.7;}
+  .meta-box .pill{
+    display:inline-block;padding:2px 8px;border-radius:20px;
+    background:var(--accent-soft);color:var(--accent);font-size:12px;margin-left:6px;
+  }
+  .refresh-row{display:flex;align-items:center;justify-content:flex-end;gap:8px;margin-top:4px;}
+  #ow-refreshIndicator{font-size:12px;color:var(--accent);min-width:70px;text-align:right;}
+  #ow-refreshBtn{
+    font-family:var(--mono);font-size:12px;color:var(--text-dim);
+    background:var(--surface);border:1px solid var(--border);border-radius:6px;
+    padding:3px 9px;cursor:pointer;
+  }
+  #ow-refreshBtn:hover{color:var(--text);border-color:var(--accent);}
+
+  .controls-row{
+    display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:14px;
+    margin-bottom:22px;
+  }
+  .controls{display:flex;align-items:center;gap:14px;flex-wrap:wrap;}
+  .seg{display:flex;background:var(--surface-2);border:1px solid var(--border);border-radius:8px;overflow:hidden;}
+  .seg button{
+    font-family:var(--mono);font-size:12.5px;color:var(--text-dim);
+    background:transparent;border:0;padding:6px 12px;cursor:pointer;border-right:1px solid var(--border);
+  }
+  .seg button:last-child{border-right:0;}
+  .seg button:hover{color:var(--text);}
+  .seg button.active{background:var(--accent-soft);color:var(--accent);font-weight:700;}
+  .seg button:focus-visible{outline:2px solid var(--accent);outline-offset:-2px;}
+  .seg button:disabled{opacity:.35;cursor:default;}
+  .cur-seg button{padding:5px 10px;}
+  .date-range{display:flex;align-items:center;gap:6px;}
+  .date-range input[type="date"]{
+    font-family:var(--mono);font-size:12.5px;color:var(--text);
+    background:var(--surface-2);border:1px solid var(--border);border-radius:7px;
+    padding:5px 8px;color-scheme:dark;cursor:pointer;
+  }
+  .date-range input:focus-visible{outline:2px solid var(--accent);outline-offset:-1px;}
+  .date-range span{font-family:var(--mono);font-size:12.5px;color:var(--text-faint);}
+  .period-label{font-family:var(--mono);font-size:12px;color:var(--text-faint);}
+
+  .kpi-grid{display:grid;grid-template-columns:repeat(6,1fr);gap:12px;margin-bottom:28px;}
+  .kpi-card{
+    background:var(--surface);border:1px solid var(--border);border-radius:14px;
+    padding:16px;position:relative;overflow:hidden;
+  }
+  .kpi-card::before{content:"";position:absolute;top:0;left:0;right:0;height:3px;background:var(--c-metric);}
+  .kpi-label{font-size:13px;color:var(--text-dim);font-weight:600;margin-bottom:10px;}
+  .kpi-value{font-family:var(--mono);font-size:19px;font-weight:700;letter-spacing:-0.02em;}
+  .kpi-unit{font-size:11.5px;color:var(--text-faint);margin-top:3px;}
+
+  .chart-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-bottom:28px;}
+  .chart-card{background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:16px 16px 8px;}
+  .chart-title{font-size:14px;font-weight:700;margin-bottom:8px;}
+  .chart-box{height:150px;position:relative;}
+  
+  .table-card{background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:22px;overflow-x:auto;}
+  .table-title{font-size:16.5px;font-weight:700;margin-bottom:16px;}
+  table.datatable{width:100%;border-collapse:collapse;font-family:var(--mono);font-size:14.5px;white-space:nowrap;}
+  table.datatable th, table.datatable td{padding:11px 14px;text-align:right;border-bottom:1px solid var(--border);}
+  table.datatable th:first-child, table.datatable td:first-child{text-align:left;font-weight:600;}
+  table.datatable th{color:var(--text-dim);font-weight:700;font-size:13px;letter-spacing:.02em;
+    position:sticky;top:0;background:var(--surface);padding-bottom:13px;border-bottom:2px solid var(--border);
+    cursor:pointer;user-select:none;}
+  table.datatable th:hover{color:var(--text);}
+  table.datatable th.sorted{color:var(--accent);}
+  table.datatable tbody tr:nth-child(even){background:rgba(255,255,255,0.015);}
+  table.datatable tbody tr:hover{background:var(--accent-soft);}
+  table.datatable tbody tr.latest-row td{color:var(--text);font-weight:700;}
+  table.datatable tbody tr.latest-row{background:rgba(139,111,255,0.06);}
+  table.datatable .latest-tag{font-size:11.5px;font-weight:400;color:var(--accent);}
+  table.datatable td.na{color:var(--text-faint);}
+  .kpi-delta{font-family:var(--mono);font-size:12.5px;margin-top:8px;display:flex;align-items:center;gap:5px;color:var(--text-dim);}
+  .kpi-delta .arrow-up{color:var(--up);}
+  .kpi-delta .arrow-down{color:var(--down);}
+
+  .chart-error-box{
+    text-align:center;padding:24px;color:var(--down);font-size:14.5px;line-height:1.6;
+    background:var(--surface-2);border:1px dashed rgba(246,120,158,0.35);border-radius:10px;
+  }
+
+  @media (max-width:960px){
+    .kpi-grid{grid-template-columns:repeat(3,1fr);}
+    .chart-grid{grid-template-columns:1fr 1fr;}
+  }
+  @media (max-width:640px){
+    input[type="date"], input[type="text"], .placement-filter-search{ font-size:16px; }
+  }
+  @media (max-width:640px){
+    .wrap{padding:28px 16px 48px;}
+    .kpi-grid{grid-template-columns:1fr 1fr;}
+    .chart-grid{grid-template-columns:1fr;}
+    header{align-items:flex-start;}
+    .meta-box{text-align:left;}
+    .refresh-row{justify-content:flex-start;}
+  }
+
+
+  /* ---- Mobwith B 전용 ---- */
+
+  :root{
+    --bg:#0b0b11; --surface:#15151f; --surface-2:#1b1b28; --border:#282836;
+    --text:#eceaf4; --text-dim:#a4a1b5; --text-faint:#8a87a3;
+    --accent:#8b6fff; --accent-soft:rgba(139,111,255,0.14); --c-metric:#60a5fa;
+    --up:#5ee6a4; --down:#f6789e;
+    --mono:ui-monospace,SFMono-Regular,'SF Mono',Menlo,Consolas,'Cascadia Mono','Liberation Mono',monospace;
+    --sans:-apple-system,BlinkMacSystemFont,'Segoe UI',Pretendard,Roboto,'Helvetica Neue',Arial,'Apple SD Gothic Neo','Malgun Gothic','Noto Sans KR',sans-serif;
+  }
+  *{box-sizing:border-box;}
+  body{margin:0;background:var(--bg);color:var(--text);font-family:var(--sans);-webkit-font-smoothing:antialiased;}
+  .wrap{max-width:1180px;margin:0 auto;padding:32px 24px 64px;}
+  .pagenav{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:20px;}
+  .pagenav a{
+    font-family:var(--mono);font-size:13px;color:var(--text-dim);text-decoration:none;
+    background:var(--surface);border:1px solid var(--border);border-radius:8px;
+    padding:7px 14px;transition:border-color .12s ease, color .12s ease;
+  }
+  .pagenav a:hover{color:var(--text);border-color:var(--accent);}
+  .pagenav a.active{color:var(--accent);border-color:var(--accent);background:var(--accent-soft);font-weight:700;}
+
+  header{display:flex;justify-content:space-between;align-items:flex-end;flex-wrap:wrap;gap:16px;
+    padding-bottom:20px;margin-bottom:22px;border-bottom:1px solid var(--border);}
+  .eyebrow{font-family:var(--mono);font-size:12.5px;letter-spacing:.16em;color:var(--accent);text-transform:uppercase;margin-bottom:9px;}
+  h1{font-size:24px;font-weight:700;margin:0 0 6px;letter-spacing:-.01em;}
+  .subtitle{font-size:14px;color:var(--text-dim);}
+  .meta-box{font-family:var(--mono);font-size:13px;color:var(--text-dim);text-align:right;line-height:1.7;}
+  .meta-box .pill{
+    display:inline-block;padding:2px 8px;border-radius:20px;
+    background:var(--accent-soft);color:var(--accent);font-size:12px;margin-left:6px;
+  }
+  .refresh-row{display:flex;align-items:center;justify-content:flex-end;gap:8px;margin-top:4px;}
+  #ow-refreshIndicator{font-size:12px;color:var(--accent);min-width:70px;text-align:right;}
+  #ow-refreshBtn{
+    font-family:var(--mono);font-size:12px;color:var(--text-dim);
+    background:var(--surface);border:1px solid var(--border);border-radius:6px;
+    padding:3px 9px;cursor:pointer;
+  }
+  #ow-refreshBtn:hover{color:var(--text);border-color:var(--accent);}
+
+  .controls-row{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;margin-bottom:20px;}
+  .seg{display:inline-flex;background:var(--surface-2);border:1px solid var(--border);border-radius:8px;overflow:hidden;}
+  .seg button{font-family:var(--mono);font-size:12.5px;color:var(--text-dim);background:transparent;border:0;
+    padding:6px 12px;cursor:pointer;border-right:1px solid var(--border);}
+  .seg button:last-child{border-right:0;}
+  .seg button.active{background:var(--accent-soft);color:var(--accent);font-weight:700;}
+  .period-label{font-family:var(--mono);font-size:12px;color:var(--text-faint);}
+
+  .card{background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:20px;margin-bottom:20px;}
+  .card-title{font-size:15.5px;font-weight:700;margin-bottom:4px;}
+  .card-head{display:flex;justify-content:space-between;align-items:flex-start;gap:14px;flex-wrap:wrap;margin-bottom:10px;}
+  .filter-tag{
+    font-family:var(--mono);font-size:12px;color:var(--text-dim);
+    background:var(--surface-2);border:1px solid var(--border);border-radius:999px;padding:4px 11px;flex:none;
+  }
+  .scatter-note{font-size:12.5px;color:var(--text-faint);margin-top:10px;line-height:1.6;}
+  .card-sub{font-size:13px;color:var(--text-faint);margin-bottom:14px;line-height:1.6;}
+  .legend-row{display:flex;gap:14px;flex-wrap:wrap;font-family:var(--mono);font-size:12px;color:var(--text-dim);}
+  .legend-row span{display:inline-flex;align-items:center;gap:5px;}
+  .legend-row i{width:9px;height:9px;border-radius:50%;display:inline-block;}
+  .chart-box{height:380px;position:relative;margin-top:10px;}
+
+  table.heat{width:100%;border-collapse:separate;border-spacing:2px;font-family:var(--mono);font-size:13px;}
+  table.heat th,table.heat td{padding:8px 10px;text-align:center;}
+  table.heat th{color:var(--text-dim);font-weight:600;font-size:12px;cursor:pointer;white-space:nowrap;}
+  table.heat th:hover{color:var(--text);}
+  table.heat th.sorted{color:var(--accent);}
+  table.heat th:first-child,table.heat td.name-cell{text-align:left;white-space:normal;}
+  table.heat td{border-radius:4px;}
+  .name-cell{font-family:var(--sans) !important;font-size:13.5px;color:var(--text);cursor:pointer;
+    display:flex;align-items:center;gap:6px;background:transparent !important;}
+  .name-cell .arrow{font-size:10.5px;color:var(--text-faint);transition:transform .12s ease;}
+  .name-cell.open .arrow{transform:rotate(90deg);color:var(--accent);}
+  .name-cell:hover{color:var(--accent);}
+  .heat-legend{display:flex;align-items:center;gap:8px;margin-top:14px;font-size:12px;color:var(--text-faint);}
+  .ramp{width:110px;height:8px;border-radius:4px;background:linear-gradient(90deg,#1b1b28,#60a5fa);}
+
+  .drill-row td{padding:0;border-radius:0;}
+  .drill-box{background:var(--surface-2);border-top:1px solid var(--border);border-bottom:1px solid var(--border);
+    padding:16px 20px;}
+  .drill-title{font-size:13.5px;font-weight:700;margin-bottom:10px;color:var(--text-dim);}
+  table.daily{width:100%;border-collapse:collapse;font-family:var(--mono);font-size:12.5px;}
+  table.daily th,table.daily td{padding:6px 10px;text-align:right;border-bottom:1px solid var(--border);}
+  table.daily th:first-child,table.daily td:first-child{text-align:left;}
+  table.daily th{color:var(--text-faint);font-weight:600;}
+  table.daily td.na{color:var(--text-faint);}
+
+  @media (max-width:640px){
+    .wrap{padding:24px 16px 48px;}
+    header{align-items:flex-start;}
+    .meta-box{text-align:left;}
+    .refresh-row{justify-content:flex-start;}
+  }
+
+  .modal-backdrop{
+    display:none;position:fixed;inset:0;background:rgba(5,5,9,0.7);
+    align-items:center;justify-content:center;z-index:50;padding:20px;
+  }
+  .modal-backdrop.open{display:flex;}
+  .modal-card{
+    background:var(--surface);border:1px solid var(--border);border-radius:14px;
+    padding:22px;width:100%;max-width:640px;max-height:85vh;overflow-y:auto;
+  }
+  .modal-head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;margin-bottom:16px;}
+  .modal-controls-row{display:flex;align-items:center;flex-wrap:wrap;gap:10px;}
+
+  .placement-filter{position:relative;}
+  .placement-filter-btn{
+    font-family:var(--mono);font-size:12.5px;color:var(--text-dim);
+    background:var(--surface-2);border:1px solid var(--border);border-radius:8px;
+    padding:6px 12px;cursor:pointer;
+  }
+  .placement-filter-btn:hover{color:var(--text);border-color:var(--accent);}
+  .placement-filter-btn.has-filter{color:var(--accent);border-color:var(--accent);}
+  .placement-filter-dropdown{
+    display:none;position:absolute;top:calc(100% + 6px);left:0;z-index:40;
+    background:var(--surface);border:1px solid var(--border);border-radius:10px;
+    padding:10px;width:280px;box-shadow:0 8px 24px rgba(0,0,0,0.4);
+  }
+  .placement-filter-dropdown.open{display:block;}
+  .placement-filter-search{
+    width:100%;box-sizing:border-box;margin-bottom:8px;
+    font-family:var(--sans);font-size:13.5px;color:var(--text);
+    background:var(--surface-2);border:1px solid var(--border);border-radius:7px;padding:6px 10px;
+  }
+  .placement-filter-search:focus{outline:none;border-color:var(--accent);}
+  .placement-filter-search::placeholder{color:var(--text-faint);}
+  .placement-filter-empty{font-size:13px;color:var(--text-faint);padding:10px 4px;text-align:center;}
+  .placement-filter-actions{display:flex;gap:8px;margin-bottom:8px;padding-bottom:8px;border-bottom:1px solid var(--border);}
+  .placement-filter-actions button{
+    font-family:var(--mono);font-size:12px;color:var(--text-dim);background:var(--surface-2);
+    border:1px solid var(--border);border-radius:6px;padding:4px 9px;cursor:pointer;
+  }
+  .placement-filter-actions button:hover{color:var(--text);border-color:var(--accent);}
+  .placement-filter-list{max-height:260px;overflow-y:auto;}
+  .placement-filter-item{display:flex;align-items:center;gap:8px;padding:5px 4px;font-size:13.5px;color:var(--text);cursor:pointer;border-radius:5px;}
+  .placement-filter-item:hover{background:var(--surface-2);}
+  .placement-filter-item input{flex:none;accent-color:var(--accent);cursor:pointer;}
+  .placement-filter-item span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+  .modal-title{font-size:16.5px;font-weight:700;}
+  .modal-sub{font-size:13px;color:var(--text-faint);font-family:var(--mono);margin-top:3px;}
+  .modal-close{
+    background:var(--surface-2);border:1px solid var(--border);border-radius:8px;
+    color:var(--text-dim);width:28px;height:28px;cursor:pointer;font-size:14.5px;flex:none;
+  }
+  .modal-close:hover{color:var(--text);border-color:var(--accent);}
+  #ap-modalChartBox{height:260px;margin-top:16px;}
+  table.heat td.clickable{cursor:pointer;}
+  .chg{font-weight:700;}
+  .chg.chg-up{color:var(--up);}
+  .chg.chg-down{color:var(--down);}
+  .chg.chg-flat{color:var(--text-faint);}
+  .chg-na{color:var(--text-faint);}
+  table.heat td.chg-cell{background:var(--surface-2);}
+  table.heat td.clickable:hover{outline:1px solid var(--accent);outline-offset:-1px;}
+
+  .mw-section-title{font-size:18px;font-weight:700;margin:36px 0 16px;padding-top:4px;}
+  .mw-section-title:first-of-type{margin-top:0;}
+  .mw-section-sub{font-size:13.5px;color:var(--text-faint);margin:-12px 0 18px;line-height:1.6;}
+
+
+  /* 지면 생애주기 — 시트 기록 기반 상태 표시 */
+  .lc-panel{background:var(--surface);border:1px solid var(--border);border-radius:14px;
+    padding:16px 18px;margin-bottom:18px;}
+  .lc-head{display:flex;align-items:center;gap:10px;flex-wrap:wrap;cursor:pointer;}
+  .lc-title{font-family:var(--mono);font-size:12px;letter-spacing:.06em;color:var(--text-dim);
+    text-transform:uppercase;font-weight:700;}
+  .lc-pill{font-family:var(--mono);font-size:11.5px;border-radius:999px;padding:2px 10px;}
+  .lc-pill.alert{background:rgba(246,120,158,.14);color:var(--down);}
+  .lc-pill.info{background:rgba(139,111,255,.14);color:var(--accent);}
+  .lc-pill.ok{background:rgba(94,230,164,.12);color:var(--up);}
+  .lc-toggle{margin-left:auto;font-family:var(--mono);font-size:11px;color:var(--text-faint);}
+  .lc-body{margin-top:14px;display:flex;flex-direction:column;gap:8px;}
+  .lc-item{display:grid;grid-template-columns:110px 1fr 120px;gap:12px;align-items:start;
+    padding:10px 12px;background:var(--surface-2);border-radius:10px;
+    border-left:3px solid var(--border);}
+  .lc-item.alert{border-left-color:var(--down);}
+  .lc-item.info{border-left-color:var(--accent);}
+  .lc-kind{font-family:var(--mono);font-size:11px;font-weight:700;}
+  .lc-item.alert .lc-kind{color:var(--down);}
+  .lc-item.info .lc-kind{color:var(--accent);}
+  .lc-name{font-size:13px;color:var(--text);}
+  .lc-detail{font-size:11.5px;color:var(--text-faint);margin-top:3px;line-height:1.6;}
+  .lc-rev{font-family:var(--mono);font-size:12px;text-align:right;color:var(--text-dim);}
+  .lc-rev small{display:block;font-size:10.5px;color:var(--text-faint);}
+  .lc-empty{font-size:12.5px;color:var(--text-faint);padding:4px 2px;}
+  .lc-counts{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;}
+  .lc-count{font-family:var(--mono);font-size:11px;color:var(--text-faint);
+    background:var(--surface-2);border:1px solid var(--border);border-radius:6px;padding:3px 9px;}
+  @media (max-width:720px){ .lc-item{grid-template-columns:1fr;} .lc-rev{text-align:left;} }
+
+  /* 지면명 옆 상태 배지 */
+  .st-badge{display:inline-block;font-family:var(--mono);font-size:11px;
+    border-radius:4px;padding:1px 6px;margin-left:6px;white-space:nowrap;}
+  .st-legacy{background:rgba(251,191,36,.16);color:#fbbf24;}
+  .st-ended{background:rgba(138,135,163,.18);color:var(--text-faint);}
+  .st-planned{background:rgba(56,189,248,.16);color:#38bdf8;}
+  .st-ending{background:rgba(251,191,36,.16);color:#fbbf24;}
+  .st-warn{background:rgba(246,120,158,.16);color:var(--down);}
+
+  .unmapped-banner{background:rgba(246,120,158,.10);border:1px solid rgba(246,120,158,.45);
+    border-radius:10px;padding:11px 15px;font-size:14px;color:var(--text-dim);
+    margin-bottom:18px;line-height:1.75;}
+  .unmapped-banner b{color:var(--down);}
+  .unmapped-name{color:var(--text-faint);}
+  .unmapped-ids{font-family:var(--mono);font-size:12.5px;color:var(--text-faint);}
+  .fx-warn{background:rgba(246,120,158,.10);border:1px solid rgba(246,120,158,.45);
+    border-radius:10px;padding:11px 15px;font-size:14px;color:var(--down);
+    margin-bottom:18px;}
+  table.heat td.unmapped-cell{color:var(--text-faint);}
+
+
+  /* ---- 일별 지표 (전체 지면 합계) — Mobwith 상세와 같은 구성 ---- */
+  .seg-caption{font-size:12.5px;color:var(--text-faint);margin-right:2px;}
+  .split-card{background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:20px 22px;margin:0 0 18px;}
+  .split-label{font-family:var(--mono);font-size:12.5px;letter-spacing:.06em;color:var(--text-dim);margin-bottom:8px;}
+  .split-period{color:var(--text-faint);}
+  .split-headline{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;margin-bottom:16px;}
+  .split-total{font-size:31px;font-weight:700;letter-spacing:-.02em;line-height:1.1;}
+  .split-delta{font-family:var(--mono);font-size:14px;font-weight:600;}
+  .split-delta .up{color:var(--up);} .split-delta .down{color:var(--down);}
+  .split-delta .delta-sub{color:var(--text-faint);font-weight:400;font-size:11.5px;margin-left:5px;}
+  .split-groups{display:grid;gap:12px;}
+  .split-gcard{background:var(--surface-2);border:1px solid var(--border);border-radius:12px;padding:16px 18px;position:relative;overflow:hidden;}
+  .split-gcard::before{content:'';position:absolute;left:0;top:0;bottom:0;width:3px;background:var(--gc);}
+  .sg-label{font-family:var(--mono);font-size:12px;letter-spacing:.06em;margin-bottom:7px;display:flex;align-items:center;gap:7px;color:var(--gc);}
+  .sg-dot{width:9px;height:9px;border-radius:50%;flex:none;background:var(--gc);}
+  .sg-value{font-size:22px;font-weight:700;letter-spacing:-.01em;}
+  .sg-meta{font-family:var(--mono);font-size:12.5px;color:var(--text-faint);margin-top:6px;display:flex;gap:10px;flex-wrap:wrap;}
+  .sg-meta .up{color:var(--up);} .sg-meta .down{color:var(--down);}
+  .sg-meta .is-new{color:var(--up);background:rgba(94,230,164,.12);border-radius:4px;padding:1px 6px;font-size:11.5px;}
+  .daily-chartgrid .chart-box{height:128px;}
+  .table-title.is-toggle{display:flex;align-items:center;gap:10px;cursor:pointer;margin-bottom:0;}
+  .table-title.is-toggle[aria-expanded="true"]{margin-bottom:16px;}
+  .daily-table-card{margin-bottom:8px;}
+  @media (max-width:640px){ .split-groups{grid-template-columns:1fr !important;} }
+  .heat-card{overflow-x:auto;}  /* 좁은 화면에서 히트맵 표만 가로 스크롤 (페이지 전체가 밀리지 않게) */
+  .seg button:disabled{opacity:.35;cursor:not-allowed;}
+
+  .seg.is-off{opacity:.35;pointer-events:none;}  /* AOS·iOS 합산 중엔 OS 선택이 의미 없으므로 잠금 */
+
+  .ow-chart{height:260px;position:relative;}
+  .kpi-grid.ow-kpi{grid-template-columns:repeat(4,1fr);}
+  .ow-warn{background:rgba(246,120,158,.08);border:1px solid rgba(246,120,158,.4);border-radius:10px;padding:12px 16px;margin-bottom:18px;font-size:13.5px;line-height:1.6;color:var(--text);}
+  .ow-notes{font-size:13px;color:var(--text-dim);line-height:1.75;margin:20px 0 0;padding-left:18px;}
+  .ow-notes b{color:var(--text);}
+  @media (max-width:640px){.controls,.date-range,.seg{flex-wrap:wrap;}}
+  @media (max-width:960px){.kpi-grid.ow-kpi{grid-template-columns:1fr 1fr;}}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <nav class="pagenav">
+    <a href="./index.html">통합 매출</a>
+    <a href="./mobwith.html">Mobwith 상세</a>
+    <a href="./apcorn.html">APCORN SSP 상세</a>
+    <a href="./adop.html">ADOP 상세</a>
+    <a href="./nbt.html" class="active">NBT 애디슨 상세</a>
+  </nav>
+
+  <header>
+    <div>
+      <div class="eyebrow">Offerwall · NBT Adison</div>
+      <h1>NBT 애디슨 상세</h1>
+      <div class="subtitle">애디슨 단계별 지표와 다른 오퍼월과의 순매출 비교 &nbsp;|&nbsp; <b id="ow-dateRange">–</b></div>
+    </div>
+    <div>
+      <div class="meta-box">원본: NBT_Adison · ADPOPCORN_Offerwall · Buzzvil<span class="pill">Live</span><br/>생성 시각: <span id="ow-generatedAt">–</span></div>
+      <div class="refresh-row"><span id="ow-refreshIndicator"></span><button id="ow-refreshBtn">지금 새로고침</button></div>
+    </div>
+  </header>
+
+  <div class="ow-warn" id="ow-warn" style="display:none"></div>
+
+  <div class="controls-row">
+    <div class="period-label" id="ow-periodLabel">기간: –</div>
+    <div class="controls">
+      <div class="seg" id="ow-presetSeg">
+        <button data-p="mtd">이번 달</button><button data-p="lastmonth">저번 달</button><button data-p="7">7일</button><button data-p="14">14일</button><button data-p="30">30일</button><button data-p="all">전체</button>
+      </div>
+      <div class="date-range">
+        <input type="date" id="ow-startInput" aria-label="시작일" /><span>–</span><input type="date" id="ow-endInput" aria-label="종료일" />
+      </div>
+    </div>
+  </div>
+
+  <div class="mw-section-title">단계별 지표</div>
+  <div class="mw-section-sub">광고 목록 노출 → 클릭 → 참여 → 리워드 지급까지의 흐름입니다.</div>
+  <section class="kpi-grid ow-kpi" id="ow-kpi"></section>
+  <section class="chart-grid daily-chartgrid" id="ow-charts"></section>
+  <section class="table-card daily-table-card">
+    <div class="table-title is-toggle" id="ow-tableToggle" aria-expanded="false">일별 데이터<span class="lc-toggle" id="ow-tableToggleLabel">펼치기 ▼</span></div>
+    <div id="ow-tableWrap" style="display:none"><table class="datatable" id="ow-table"></table></div>
+  </section>
+
+  <div class="mw-section-title">다른 오퍼월과 순매출 비교</div>
+  <div class="mw-section-sub">마일리지 충전소 A(애디슨)·B(애드팝콘)·C(버즈빌)를 비교합니다. 매출에서 고객 리워드를 뺀 순매출(원) 기준입니다. 애디슨은 2026-12-01부터 매출 인식 기준이 바뀌었습니다.</div>
+  <div class="split-card">
+    <div class="split-label">순매출 합계</div>
+    <div class="split-headline"><div class="split-total" id="ow-total">–</div><div class="split-delta" id="ow-totalDelta"></div></div>
+    <div class="split-groups" id="ow-groups" style="grid-template-columns:repeat(3,1fr)"></div>
+  </div>
+  <section class="card"><div class="card-title">일별 순매출</div><div class="ow-chart"><canvas id="ow-abc"></canvas></div></section>
+
+  <ul class="ow-notes">
+    <li><b>참여</b>는 광고 상세에서 참여하기를 눌러 정상 이동한 횟수, <b>완료</b>는 리워드가 지급된 횟수(리포트의 '액션')입니다.</li>
+    <li><b>참여가 클릭보다 많을 수 있습니다.</b> 실제 데이터가 그렇게 들어오고 있어, 클릭 대비 참여율은 표시하지 않습니다.</li>
+    <li><b>참여(유니크)</b>는 광고별·일별로 센 값이라 기간 합계가 실제 이용자 수는 아닙니다.</li>
+    <li>증감은 <b>지난달 같은 날짜 구간</b>과 비교하며, 각 기간에서 데이터가 있는 날의 하루 평균(비율은 기간 전체 기준)으로 계산합니다.</li>
+    <li><b>애디슨 매출 기준 변경</b> — 2026-12-01부터 매출 인식 기준이 바뀌어 이전 금액과 바로 비교할 수 없습니다. 기준이 다른 기간끼리는 증감 대신 '기준 변경'으로 표시합니다.</li>
+  </ul>
+</div>
+
+<script>
+const $ = id => document.getElementById('ow-' + id);
+const n0 = new Intl.NumberFormat('ko-KR', {maximumFractionDigits: 0}), n1 = new Intl.NumberFormat('ko-KR', {maximumFractionDigits: 1});
+const num = v => v == null ? '–' : n0.format(v), won = v => v == null ? '–' : (v < 0 ? '-₩' : '₩') + n0.format(Math.abs(v));
+const won1 = v => v == null ? '–' : '₩' + n1.format(v), pct = v => v == null ? '–' : (v * 100).toFixed(2) + '%';
+const VENDORS = [
+  {key: 'NBT_Adison', label: 'A 애디슨', color: '#8b6fff'},
+  {key: 'ADPOPCORN_Offerwall', label: 'B 애드팝콘', color: '#a3e635'},
+  {key: 'Buzzvil', label: 'C 버즈빌', color: '#4fd1c5'},
+];
+// sum: 기간 합계 / ratio: 분자 합 ÷ 분모 합 (일별 비율의 단순 평균이 아님)
+const METRICS = [
+  {key: 'imp', label: '노출', fmt: num, sum: 'imp'},
+  {key: 'clk', label: '클릭', fmt: num, sum: 'clk'},
+  {key: 'part', label: '참여', fmt: num, sum: 'part'},
+  {key: 'act', label: '완료 (리워드 지급)', fmt: num, sum: 'act'},
+  {key: 'ctr', label: '클릭률 (클릭÷노출)', fmt: pct, ratio: ['clk', 'imp']},
+  {key: 'done', label: '완료율 (완료÷참여)', fmt: pct, ratio: ['act', 'part']},
+  {key: 'per', label: '완료 1건당 순매출', fmt: won1, ratio: ['net', 'act']},
+  {key: 'net', label: '순매출', fmt: won, sum: 'net'},
+];
+const BASIS_CHANGE = '2026-12-01';   // 애디슨 매출 인식 기준 변경일
+// 두 기간이 모두 변경 전이거나 모두 변경 후일 때만 애디슨 금액을 비교할 수 있다
+const sameBasis = r => { const after = i => D.dates[i] >= BASIS_CHANGE; return after(sI) === after(eI) && after(r[0]) === after(r[1]) && after(sI) === after(r[0]); };
+const CHANGED = '<span title="2026-12-01부터 매출 인식 기준이 바뀌어 비교하지 않습니다">기준 변경</span>';
+let D = null, V = null, sI = 0, eI = 0, preset = 'mtd', charts = [], tableOpen = false;
+
+function build(data, ow){
+  const all = [...new Set([...data.dates, ...ow.dates])].sort();
+  const di = new Map(data.dates.map((d, i) => [d, i])), oi = new Map(ow.dates.map((d, i) => [d, i]));
+  const pick = (arr, map) => all.map(d => map.has(d) && arr ? (arr[map.get(d)] ?? null) : null);
+  V = {}; VENDORS.forEach(v => { V[v.key] = pick((data.vendors[v.key] || {}).data, di); });
+  D = {dates: all}; ['imp', 'clk', 'part', 'uniq', 'act', 'net'].forEach(k => { D[k] = pick(ow.adison[k], oi); });
+  // 세 곳 모두 데이터가 없는 끝부분은 잘라 낸다
+  let n = all.length; while (n > 1 && VENDORS.every(v => V[v.key][n - 1] == null)) n--;
+  D.dates = all.slice(0, n);
+}
+const sumOf = (a, s, e) => { let t = 0, c = 0; for (let i = s; i <= e; i++) if (a[i] != null){ t += a[i]; c++; } return {t: c ? t : null, c}; };
+function metric(m, s, e){
+  if (m.sum) return sumOf(D[m.sum], s, e).t;
+  let a = 0, b = 0; for (let i = s; i <= e; i++){ const x = D[m.ratio[0]][i], y = D[m.ratio[1]][i]; if (x != null && y != null){ a += x; b += y; } }
+  return b ? a / b : null;
+}
+function shift(ds){ let [y, m, d] = ds.split('-').map(Number); m--; if (!m){ m = 12; y--; }
+  return y + '-' + String(m).padStart(2, '0') + '-' + String(Math.min(d, new Date(y, m, 0).getDate())).padStart(2, '0'); }
+function prevRange(){
+  const a = shift(D.dates[sI]), b = shift(D.dates[eI]);
+  const s = D.dates.findIndex(d => d >= a); let e = -1; D.dates.forEach((d, i) => { if (d <= b) e = i; });
+  return D.dates[0] > a || e < s ? null : [s, e];
+}
+const delta = (cur, prev) => cur == null || !(prev > 0) ? '' : (r => `<span class="${r >= 0 ? 'up' : 'down'}">${r >= 0 ? '▲' : '▼'} ${Math.abs(r).toFixed(1)}%</span>`)((cur / prev - 1) * 100);
+const avg = (a, r) => { if (!r) return null; const x = sumOf(a, r[0], r[1]); return x.c ? x.t / x.c : null; };
+
+function baseOpts(fmt, full, dates){
+  const every = Math.max(1, Math.ceil(dates.length / (full ? 12 : 6))), f = {family: 'monospace', size: 10.5};
+  return {responsive: true, maintainAspectRatio: false, interaction: {mode: 'index', intersect: false},
+    plugins: {legend: {display: !!full, labels: {color: '#a4a1b5', boxWidth: 10, boxHeight: 10}},
+      tooltip: {backgroundColor: 'rgba(30,30,44,.95)', borderColor: '#33334a', borderWidth: 1, itemSort: (a, b) => (b.parsed.y ?? -1) - (a.parsed.y ?? -1),
+        callbacks: {title: t => dates[t[0].dataIndex], label: t => (full ? t.dataset.label + ': ' : '') + (t.parsed.y == null ? '데이터 없음' : fmt(t.parsed.y))}}},
+    scales: {x: {grid: {display: false}, ticks: {color: '#8a87a3', font: f, maxRotation: 0, autoSkip: false, callback: (v, i) => i % every === 0 ? dates[i].slice(5).replace('-', '/') : ''}},
+      y: {beginAtZero: !!full, grid: {color: '#20202c'}, ticks: {color: '#8a87a3', font: f, maxTicksLimit: full ? 7 : 5, callback: v => fmt === pct ? (v * 100).toFixed(1) + '%' : Math.abs(v) >= 10000 ? n1.format(v / 10000) + '만' : n1.format(v)}}}};
+}
+function renderAll(){
+  const dates = D.dates.slice(sI, eI + 1), len = dates.length, pr = prevRange(), bar = len <= 3;
+  $('periodLabel').textContent = `기간: ${dates[0]} ~ ${dates[len - 1]} (${len}일)`;
+  const S = VENDORS.map(v => ({v, ...sumOf(V[v.key], sI, eI)})), total = S.reduce((t, x) => t + (x.t || 0), 0);
+  $('total').textContent = won(total);
+  const sumAvg = r => VENDORS.reduce((t, v) => t + (avg(V[v.key], r) || 0), 0);
+  const cmp = !pr || sameBasis(pr);
+  const td = pr && cmp ? delta(sumAvg([sI, eI]), sumAvg(pr)) : '';
+  $('totalDelta').innerHTML = td ? td + '<span class="delta-sub">지난달 같은 기간 하루 평균 대비</span>' : '';
+  $('groups').innerHTML = S.map(x => `<div class="split-gcard" style="--gc:${x.v.color}"><div class="sg-label"><span class="sg-dot"></span>${x.v.label}</div>
+    <div class="sg-value">${won(x.t)}</div><div class="sg-meta"><span>${total > 0 && x.t != null ? '비중 ' + (x.t / total * 100).toFixed(1) + '%' : ''}</span>${x.v.key === 'NBT_Adison' && !cmp ? CHANGED : delta(avg(V[x.v.key], [sI, eI]), avg(V[x.v.key], pr))}${x.c < len ? `<span title="데이터가 있는 날">${x.c}/${len}일</span>` : ''}</div></div>`).join('');
+  $('kpi').innerHTML = METRICS.map(m => {
+    const cur = metric(m, sI, eI);
+    const d = !cmp && (m.key === 'net' || m.key === 'per') ? CHANGED : pr ? (m.sum ? delta(avg(D[m.sum], [sI, eI]), avg(D[m.sum], pr)) : delta(cur, metric(m, pr[0], pr[1]))) : '';
+    return `<div class="kpi-card"><div class="kpi-label">${m.label}</div><div class="kpi-value">${m.fmt(cur)}</div><div class="kpi-delta split-delta" style="font-size:12.5px">${d}</div></div>`; }).join('');
+
+  charts.forEach(c => c.destroy()); charts = [];
+  const cut = a => a.slice(sI, eI + 1), pt = len <= 35 ? 2 : 0;
+  charts.push(new Chart($('abc'), {type: bar ? 'bar' : 'line', data: {labels: dates, datasets: VENDORS.map(v => ({label: v.label, data: cut(V[v.key]), borderColor: v.color, backgroundColor: v.color, borderWidth: bar ? 0 : 2, pointRadius: pt, tension: .2, maxBarThickness: 40, borderRadius: bar ? 4 : 0}))}, options: baseOpts(won, true, dates)}));
+  $('charts').innerHTML = '';
+  METRICS.filter(m => ['imp', 'part', 'act', 'ctr', 'done', 'per'].includes(m.key)).forEach(m => {
+    const el = document.createElement('div'); el.className = 'chart-card'; el.innerHTML = `<div class="chart-title">${m.label}</div><div class="chart-box"><canvas></canvas></div>`; $('charts').appendChild(el);
+    const vals = dates.map((_, k) => metric(m, sI + k, sI + k));
+    charts.push(new Chart(el.querySelector('canvas'), {type: bar ? 'bar' : 'line', data: {labels: dates, datasets: [{data: vals, borderColor: '#8b6fff', backgroundColor: bar ? '#8b6fff' : 'rgba(139,111,255,.12)', fill: !bar, borderWidth: bar ? 0 : 2, pointRadius: pt, tension: .2, maxBarThickness: 44, borderRadius: bar ? 4 : 0}]}, options: baseOpts(m.fmt, false, dates)}));
+  });
+  const cols = [...METRICS.slice(0, 3), {label: '참여(유니크)', fmt: num, sum: 'uniq'}, ...METRICS.slice(3)];
+  $('table').innerHTML = '<thead><tr><th>날짜</th>' + cols.map(c => `<th>${c.label.replace(/ \(.*\)/, c.sum === 'uniq' ? '$&' : '')}</th>`).join('') + '</tr></thead><tbody>' +
+    dates.map((d, k) => `<tr><td>${d}</td>${cols.map(c => `<td>${c.fmt(metric(c, sI + k, sI + k))}</td>`).join('')}</tr>`).reverse().join('') + '</tbody>';
+}
+function syncInputs(){
+  const a = $('startInput'), b = $('endInput'), n = D.dates.length;
+  [a, b].forEach(x => { x.min = D.dates[0]; x.max = D.dates[n - 1]; });
+  a.value = D.dates[sI]; b.value = D.dates[eI];
+  document.querySelectorAll('#ow-presetSeg button').forEach(x => x.classList.toggle('active', x.dataset.p === preset));
+}
+function applyPreset(p){
+  preset = p; const ds = D.dates, n = ds.length; eI = n - 1;
+  if (p === 'mtd' || p === 'lastmonth'){
+    const ym = p === 'mtd' ? ds[n - 1].slice(0, 7) : shift(ds[n - 1].slice(0, 7) + '-01').slice(0, 7);
+    sI = Math.max(0, ds.findIndex(d => d.startsWith(ym))); while (!ds[eI].startsWith(ym) && eI > sI) eI--;
+  } else sI = p === 'all' ? 0 : Math.max(0, n - Number(p));
+  syncInputs(); renderAll();
+}
+function setDates(a, b){
+  if (a > b) [a, b] = [b, a];
+  const ds = D.dates; let s = ds.findIndex(d => d >= a); if (s < 0) s = ds.length - 1;
+  let e = 0; ds.forEach((d, i) => { if (d <= b) e = i; });
+  sI = Math.min(s, e); eI = Math.max(s, e); preset = null; syncInputs(); renderAll();
+}
+const getJson = f => fetch('./' + f + '?t=' + Date.now(), {cache: 'no-store'}).then(r => { if (!r.ok) throw new Error(f + ' HTTP ' + r.status); return r.json(); });
+function load(){
+  $('refreshIndicator').textContent = '갱신 중…';
+  return Promise.all([getJson('data.json'), getJson('nbt.json').catch(() => null)]).then(([data, ow]) => {
+    const w = $('warn'); w.style.display = ow ? 'none' : '';
+    if (!ow){ w.textContent = '애디슨 단계별 데이터(nbt.json)가 아직 없습니다. GitHub Actions에서 Run workflow를 한 번 실행해 주세요.'; ow = {dates: [], adison: {}}; }
+    const keep = D && !preset ? [D.dates[sI], D.dates[eI]] : null;
+    build(data, ow);
+    $('dateRange').textContent = D.dates[0].replace(/-/g, '.') + ' – ' + D.dates[D.dates.length - 1].replace(/-/g, '.');
+    $('generatedAt').textContent = data.generatedAt || '–';
+    if (keep) setDates(...keep); else applyPreset(preset);
+    $('refreshIndicator').textContent = '';
+  }).catch(e => { $('refreshIndicator').textContent = '로드 실패'; console.error(e); });
+}
+$('presetSeg').addEventListener('click', ev => { const b = ev.target.closest('button'); if (b && D) applyPreset(b.dataset.p); });
+['startInput', 'endInput'].forEach(id => $(id).addEventListener('change', () => { if (D && $('startInput').value && $('endInput').value) setDates($('startInput').value, $('endInput').value); }));
+$('tableToggle').addEventListener('click', () => { tableOpen = !tableOpen; $('tableWrap').style.display = tableOpen ? '' : 'none'; $('tableToggle').setAttribute('aria-expanded', tableOpen); $('tableToggleLabel').textContent = tableOpen ? '접기 ▲' : '펼치기 ▼'; });
+$('refreshBtn').addEventListener('click', load);
+setInterval(load, 15 * 60 * 1000);
+load();
+</script>
+
+
+<!-- 기간 선택 보조: ◀ ▶ 한 달씩 이동 + 일/월 단위 선택 (모든 .date-range에 자동으로 붙음) -->
+<style>
+  .date-range input[type="month"]{
+    font-family:var(--mono);font-size:12.5px;color:var(--text);
+    background:var(--surface-2);border:1px solid var(--border);border-radius:7px;
+    padding:5px 8px;color-scheme:dark;cursor:pointer;
+  }
+  .date-range .mnav-btn{
+    font-family:var(--mono);font-size:12px;color:var(--text-dim);line-height:1;
+    background:var(--surface-2);border:1px solid var(--border);border-radius:7px;
+    padding:7px 9px;cursor:pointer;
+  }
+  .date-range .mnav-btn:hover:not(:disabled){color:var(--text);}
+  .date-range .mnav-btn:disabled{opacity:.35;cursor:default;}
+  .date-range .mnav-mode{margin-left:4px;}
+  .date-range .mnav-mode button{padding:5px 9px;}
+</style>
+<script>
+(function(){
+  const pad = n => String(n).padStart(2, '0');
+  const ymOf = d => (d || '').slice(0, 7);
+  const addMonth = (ym, k) => {
+    let [y, m] = ym.split('-').map(Number); m += k;
+    while (m > 12){ m -= 12; y++; } while (m < 1){ m += 12; y--; }
+    return y + '-' + pad(m);
+  };
+  const monthStart = ym => ym + '-01';
+  const monthEnd = ym => { const [y, m] = ym.split('-').map(Number); return ym + '-' + pad(new Date(y, m, 0).getDate()); };
+  const VALUE = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value');
+
+  function attach(box){
+    const ins = box.querySelectorAll('input[type="date"]');
+    if (ins.length !== 2 || box.dataset.mnav) return;
+    box.dataset.mnav = '1';
+    const si = ins[0], ei = ins[1];
+
+    const mk = (tag, props) => Object.assign(document.createElement(tag), props);
+    const prev = mk('button', {type: 'button', className: 'mnav-btn', textContent: '◀', title: '이전 달'});
+    const next = mk('button', {type: 'button', className: 'mnav-btn', textContent: '▶', title: '다음 달'});
+    const ms = mk('input', {type: 'month'}); ms.setAttribute('aria-label', '시작 월');
+    const me = mk('input', {type: 'month'}); me.setAttribute('aria-label', '종료 월');
+    ms.style.display = me.style.display = 'none';
+    const mode = mk('div', {className: 'seg mnav-mode'});
+    mode.innerHTML = '<button type="button" data-m="day" class="active">일</button><button type="button" data-m="month">월</button>';
+    mode.title = '일 단위 / 월 단위로 기간 선택';
+    box.insertBefore(prev, si);
+    si.after(ms); ei.after(me);
+    box.appendChild(next); box.appendChild(mode);
+
+    // 날짜를 바꾸고 원래 화면 코드가 듣는 change 이벤트를 보낸다 (데이터가 있는 날로 맞추는 건 원래 코드가 함)
+    const apply = (a, b) => { VALUE.set.call(si, a); VALUE.set.call(ei, b); si.dispatchEvent(new Event('change', {bubbles: true})); };
+
+    function sync(){
+      const s = si.value, e = ei.value;
+      const lo = ymOf(si.min || ei.min), hi = ymOf(ei.max || si.max);
+      ms.min = me.min = lo; ms.max = me.max = hi;
+      ms.value = ymOf(s); me.value = ymOf(e);
+      const base = (ymOf(s) === ymOf(e) || !e) ? ymOf(s) : ymOf(e);
+      prev.disabled = !base || (lo && addMonth(base, -1) < lo);
+      next.disabled = !base || (hi && addMonth(base, 1) > hi);
+    }
+    // 원래 코드가 프리셋 등으로 날짜를 바꿀 때도 월 표시·버튼 상태를 맞춘다
+    let queued = false;
+    const later = () => { if (!queued){ queued = true; Promise.resolve().then(() => { queued = false; sync(); }); } };
+    [si, ei].forEach(inp => Object.defineProperty(inp, 'value', {
+      configurable: true,
+      get(){ return VALUE.get.call(this); },
+      set(v){ VALUE.set.call(this, v); later(); },
+    }));
+    si.addEventListener('change', later); ei.addEventListener('change', later);
+
+    const step = k => {
+      const s = si.value, e = ei.value;
+      const base = (ymOf(s) === ymOf(e) || !e) ? ymOf(s) : ymOf(e);
+      if (!base) return;
+      const t = addMonth(base, k);
+      apply(monthStart(t), monthEnd(t));
+    };
+    prev.addEventListener('click', () => step(-1));
+    next.addEventListener('click', () => step(1));
+
+    const onMonth = () => {
+      let a = ms.value || me.value, b = me.value || ms.value;
+      if (!a) return;
+      if (a > b){ const t = a; a = b; b = t; }
+      apply(monthStart(a), monthEnd(b));
+    };
+    ms.addEventListener('change', onMonth); me.addEventListener('change', onMonth);
+
+    mode.addEventListener('click', ev => {
+      const b = ev.target.closest('button'); if (!b) return;
+      const isMonth = b.dataset.m === 'month';
+      mode.querySelectorAll('button').forEach(x => x.classList.toggle('active', x === b));
+      si.style.display = ei.style.display = isMonth ? 'none' : '';
+      ms.style.display = me.style.display = isMonth ? '' : 'none';
+      sync();
+    });
+    sync();
+  }
+  document.querySelectorAll('.date-range').forEach(attach);
+})();
+</script>
+</body>
+</html>
