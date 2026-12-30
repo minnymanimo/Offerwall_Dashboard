@@ -399,7 +399,10 @@
 
   .seg.is-off{opacity:.35;pointer-events:none;}  /* AOS·iOS 합산 중엔 OS 선택이 의미 없으므로 잠금 */
 
-  .ow-chart{height:260px;position:relative;}
+  .ow-trend .headline{font-size:17px;font-weight:700;line-height:1.55;margin-bottom:12px;}
+  .ow-trend ul{margin:0;padding-left:18px;font-size:14.5px;line-height:1.85;color:var(--text-dim);}
+  .ow-trend li b{color:var(--text);}
+  .ow-trend .up{color:var(--up);} .ow-trend .down{color:var(--down);}
   .kpi-grid.ow-kpi{grid-template-columns:repeat(4,1fr);}
   .ow-warn{background:rgba(246,120,158,.08);border:1px solid rgba(246,120,158,.4);border-radius:10px;padding:12px 16px;margin-bottom:18px;font-size:13.5px;line-height:1.6;color:var(--text);}
   .ow-notes{font-size:13px;color:var(--text-dim);line-height:1.75;margin:20px 0 0;padding-left:18px;}
@@ -423,10 +426,10 @@
     <div>
       <div class="eyebrow">Offerwall · NBT Adison</div>
       <h1>NBT 애디슨 상세</h1>
-      <div class="subtitle">애디슨 단계별 지표와 다른 오퍼월과의 순매출 비교 &nbsp;|&nbsp; <b id="ow-dateRange">–</b></div>
+      <div class="subtitle">단계별 지표와 최근 7일 추세 해석 &nbsp;|&nbsp; <b id="ow-dateRange">–</b></div>
     </div>
     <div>
-      <div class="meta-box">원본: NBT_Adison · ADPOPCORN_Offerwall · Buzzvil<span class="pill">Live</span><br/>생성 시각: <span id="ow-generatedAt">–</span></div>
+      <div class="meta-box">원본: NBT_Adison<span class="pill">Live</span><br/>생성 시각: <span id="ow-generatedAt">–</span></div>
       <div class="refresh-row"><span id="ow-refreshIndicator"></span><button id="ow-refreshBtn">지금 새로고침</button></div>
     </div>
   </header>
@@ -454,20 +457,16 @@
     <div id="ow-tableWrap" style="display:none"><table class="datatable" id="ow-table"></table></div>
   </section>
 
-  <div class="mw-section-title">다른 오퍼월과 순매출 비교</div>
-  <div class="mw-section-sub">마일리지 충전소 A(애디슨)·B(애드팝콘)·C(버즈빌)를 비교합니다. 매출에서 고객 리워드를 뺀 순매출(원) 기준입니다. 애디슨은 2026-12-01부터 매출 인식 기준이 바뀌었습니다.</div>
-  <div class="split-card">
-    <div class="split-label">순매출 합계</div>
-    <div class="split-headline"><div class="split-total" id="ow-total">–</div><div class="split-delta" id="ow-totalDelta"></div></div>
-    <div class="split-groups" id="ow-groups" style="grid-template-columns:repeat(3,1fr)"></div>
-  </div>
-  <section class="card"><div class="card-title">일별 순매출</div><div class="ow-chart"><canvas id="ow-abc"></canvas></div></section>
+  <div class="mw-section-title">최근 7일 추세 해석</div>
+  <div class="mw-section-sub" id="ow-trendSub">–</div>
+  <section class="card ow-trend" id="ow-trend"></section>
 
   <ul class="ow-notes">
+    <li><b>추세 해석</b>은 숫자를 비교해 자동으로 쓰는 문장입니다. 3% 미만 차이는 '비슷'으로 보며, 원인까지 알려 주지는 않습니다.</li>
     <li><b>참여</b>는 광고 상세에서 참여하기를 눌러 정상 이동한 횟수, <b>완료</b>는 리워드가 지급된 횟수(리포트의 '액션')입니다.</li>
     <li><b>참여가 클릭보다 많을 수 있습니다.</b> 실제 데이터가 그렇게 들어오고 있어, 클릭 대비 참여율은 표시하지 않습니다.</li>
     <li><b>참여(유니크)</b>는 광고별·일별로 센 값이라 기간 합계가 실제 이용자 수는 아닙니다.</li>
-    <li>증감은 <b>지난달 같은 날짜 구간</b>과 비교하며, 각 기간에서 데이터가 있는 날의 하루 평균(비율은 기간 전체 기준)으로 계산합니다.</li>
+    <li>위 카드의 증감은 <b>지난달 같은 날짜 구간</b>과 비교하며, 각 기간에서 데이터가 있는 날의 하루 평균(비율은 기간 전체 기준)으로 계산합니다.</li>
     <li><b>애디슨 매출 기준 변경</b> — 2026-12-01부터 매출 인식 기준이 바뀌어 이전 금액과 바로 비교할 수 없습니다. 기준이 다른 기간끼리는 증감 대신 '기준 변경'으로 표시합니다.</li>
   </ul>
 </div>
@@ -477,11 +476,6 @@ const $ = id => document.getElementById('ow-' + id);
 const n0 = new Intl.NumberFormat('ko-KR', {maximumFractionDigits: 0}), n1 = new Intl.NumberFormat('ko-KR', {maximumFractionDigits: 1});
 const num = v => v == null ? '–' : n0.format(v), won = v => v == null ? '–' : (v < 0 ? '-₩' : '₩') + n0.format(Math.abs(v));
 const won1 = v => v == null ? '–' : '₩' + n1.format(v), pct = v => v == null ? '–' : (v * 100).toFixed(2) + '%';
-const VENDORS = [
-  {key: 'NBT_Adison', label: 'A 애디슨', color: '#8b6fff'},
-  {key: 'ADPOPCORN_Offerwall', label: 'B 애드팝콘', color: '#a3e635'},
-  {key: 'Buzzvil', label: 'C 버즈빌', color: '#4fd1c5'},
-];
 // sum: 기간 합계 / ratio: 분자 합 ÷ 분모 합 (일별 비율의 단순 평균이 아님)
 const METRICS = [
   {key: 'imp', label: '노출', fmt: num, sum: 'imp'},
@@ -497,18 +491,9 @@ const BASIS_CHANGE = '2026-12-01';   // 애디슨 매출 인식 기준 변경일
 // 두 기간이 모두 변경 전이거나 모두 변경 후일 때만 애디슨 금액을 비교할 수 있다
 const sameBasis = r => { const after = i => D.dates[i] >= BASIS_CHANGE; return after(sI) === after(eI) && after(r[0]) === after(r[1]) && after(sI) === after(r[0]); };
 const CHANGED = '<span title="2026-12-01부터 매출 인식 기준이 바뀌어 비교하지 않습니다">기준 변경</span>';
-let D = null, V = null, sI = 0, eI = 0, preset = 'mtd', charts = [], tableOpen = false;
+let D = null, sI = 0, eI = 0, preset = 'mtd', charts = [], tableOpen = false;
 
-function build(data, ow){
-  const all = [...new Set([...data.dates, ...ow.dates])].sort();
-  const di = new Map(data.dates.map((d, i) => [d, i])), oi = new Map(ow.dates.map((d, i) => [d, i]));
-  const pick = (arr, map) => all.map(d => map.has(d) && arr ? (arr[map.get(d)] ?? null) : null);
-  V = {}; VENDORS.forEach(v => { V[v.key] = pick((data.vendors[v.key] || {}).data, di); });
-  D = {dates: all}; ['imp', 'clk', 'part', 'uniq', 'act', 'net'].forEach(k => { D[k] = pick(ow.adison[k], oi); });
-  // 세 곳 모두 데이터가 없는 끝부분은 잘라 낸다
-  let n = all.length; while (n > 1 && VENDORS.every(v => V[v.key][n - 1] == null)) n--;
-  D.dates = all.slice(0, n);
-}
+function build(ow){ D = Object.assign({dates: ow.dates}, ow.adison); }
 const sumOf = (a, s, e) => { let t = 0, c = 0; for (let i = s; i <= e; i++) if (a[i] != null){ t += a[i]; c++; } return {t: c ? t : null, c}; };
 function metric(m, s, e){
   if (m.sum) return sumOf(D[m.sum], s, e).t;
@@ -537,22 +522,14 @@ function baseOpts(fmt, full, dates){
 function renderAll(){
   const dates = D.dates.slice(sI, eI + 1), len = dates.length, pr = prevRange(), bar = len <= 3;
   $('periodLabel').textContent = `기간: ${dates[0]} ~ ${dates[len - 1]} (${len}일)`;
-  const S = VENDORS.map(v => ({v, ...sumOf(V[v.key], sI, eI)})), total = S.reduce((t, x) => t + (x.t || 0), 0);
-  $('total').textContent = won(total);
-  const sumAvg = r => VENDORS.reduce((t, v) => t + (avg(V[v.key], r) || 0), 0);
   const cmp = !pr || sameBasis(pr);
-  const td = pr && cmp ? delta(sumAvg([sI, eI]), sumAvg(pr)) : '';
-  $('totalDelta').innerHTML = td ? td + '<span class="delta-sub">지난달 같은 기간 하루 평균 대비</span>' : '';
-  $('groups').innerHTML = S.map(x => `<div class="split-gcard" style="--gc:${x.v.color}"><div class="sg-label"><span class="sg-dot"></span>${x.v.label}</div>
-    <div class="sg-value">${won(x.t)}</div><div class="sg-meta"><span>${total > 0 && x.t != null ? '비중 ' + (x.t / total * 100).toFixed(1) + '%' : ''}</span>${x.v.key === 'NBT_Adison' && !cmp ? CHANGED : delta(avg(V[x.v.key], [sI, eI]), avg(V[x.v.key], pr))}${x.c < len ? `<span title="데이터가 있는 날">${x.c}/${len}일</span>` : ''}</div></div>`).join('');
   $('kpi').innerHTML = METRICS.map(m => {
     const cur = metric(m, sI, eI);
     const d = !cmp && (m.key === 'net' || m.key === 'per') ? CHANGED : pr ? (m.sum ? delta(avg(D[m.sum], [sI, eI]), avg(D[m.sum], pr)) : delta(cur, metric(m, pr[0], pr[1]))) : '';
     return `<div class="kpi-card"><div class="kpi-label">${m.label}</div><div class="kpi-value">${m.fmt(cur)}</div><div class="kpi-delta split-delta" style="font-size:12.5px">${d}</div></div>`; }).join('');
 
   charts.forEach(c => c.destroy()); charts = [];
-  const cut = a => a.slice(sI, eI + 1), pt = len <= 35 ? 2 : 0;
-  charts.push(new Chart($('abc'), {type: bar ? 'bar' : 'line', data: {labels: dates, datasets: VENDORS.map(v => ({label: v.label, data: cut(V[v.key]), borderColor: v.color, backgroundColor: v.color, borderWidth: bar ? 0 : 2, pointRadius: pt, tension: .2, maxBarThickness: 40, borderRadius: bar ? 4 : 0}))}, options: baseOpts(won, true, dates)}));
+  const pt = len <= 35 ? 2 : 0;
   $('charts').innerHTML = '';
   METRICS.filter(m => ['imp', 'part', 'act', 'ctr', 'done', 'per'].includes(m.key)).forEach(m => {
     const el = document.createElement('div'); el.className = 'chart-card'; el.innerHTML = `<div class="chart-title">${m.label}</div><div class="chart-box"><canvas></canvas></div>`; $('charts').appendChild(el);
@@ -562,6 +539,66 @@ function renderAll(){
   const cols = [...METRICS.slice(0, 3), {label: '참여(유니크)', fmt: num, sum: 'uniq'}, ...METRICS.slice(3)];
   $('table').innerHTML = '<thead><tr><th>날짜</th>' + cols.map(c => `<th>${c.label.replace(/ \(.*\)/, c.sum === 'uniq' ? '$&' : '')}</th>`).join('') + '</tr></thead><tbody>' +
     dates.map((d, k) => `<tr><td>${d}</td>${cols.map(c => `<td>${c.fmt(metric(c, sI + k, sI + k))}</td>`).join('')}</tr>`).reverse().join('') + '</tbody>';
+}
+// ---- 최근 7일 추세 해석 ----
+// 숫자 비교 규칙으로 만드는 문장. 위에서 고른 기간과 상관없이 항상 '최신 7일 vs 직전 7일'(요일 구성이 같음)이다.
+// 데이터로 알 수 있는 변화만 적고, 원인은 단정하지 않는다.
+const FLAT = 0.03;   // ±3% 안쪽은 '비슷'으로 본다
+function renderTrend(){
+  const n = D.dates.length, box = $('trend');
+  if (n < 14){ box.innerHTML = '비교하려면 14일 이상의 데이터가 필요합니다.'; $('trendSub').textContent = ''; return; }
+  const A = [n - 7, n - 1], B = [n - 14, n - 8], md = i => D.dates[i].slice(5).replace('-', '/');
+  $('trendSub').textContent = `${md(A[0])}~${md(A[1])}을 직전 7일(${md(B[0])}~${md(B[1])})과 비교합니다. 위에서 고른 기간과 관계없이 항상 최신 7일 기준이며, 하루 평균으로 계산합니다.`;
+  const g = k => { const m = METRICS.find(x => x.key === k), a = m.sum ? avg(D[m.sum], A) : metric(m, ...A), b = m.sum ? avg(D[m.sum], B) : metric(m, ...B);
+    return {a, b, r: a != null && b ? a / b - 1 : null, f: m.fmt}; };
+  const M = {}; METRICS.forEach(m => M[m.key] = g(m.key));
+  const dir = r => r == null ? '비교할 수 없음' : Math.abs(r) < FLAT ? `비슷 (${r >= 0 ? '+' : '-'}${Math.abs(r * 100).toFixed(1)}%)` : `<span class="${r > 0 ? 'up' : 'down'}">${Math.abs(r * 100).toFixed(1)}% ${r > 0 ? '증가' : '감소'}</span>`;
+  const w0 = v => num(v) + '원', sgn = r => (r >= 0 ? '+' : '-') + Math.abs(r * 100).toFixed(1) + '%';
+  // 문장 끝: '직전 7일보다 19.2% 감소했습니다' / '직전 7일과 비슷합니다(+2.3%)'
+  const said = r => Math.abs(r) < FLAT ? `직전 7일과 비슷합니다(${sgn(r)}).` : `직전 7일보다 ${dir(r)}했습니다.`;
+  const moved = r => r != null && Math.abs(r) >= FLAT, rate = r => r == null ? '비교할 수 없음' : Math.abs(r) < FLAT ? '비슷' : r > 0 ? '상승' : '하락';
+  const ch = x => `${x.f(x.b)} → ${x.f(x.a)}`;
+  const li = [];
+  // 1) 순매출 = 완료 건수 × 건당 순매출. 어느 쪽이 더 크게 움직였는지 본다
+  const straddle = D.dates[B[0]] < BASIS_CHANGE && D.dates[A[1]] >= BASIS_CHANGE;
+  let head;
+  if (straddle){
+head = M.act.r == null ? '비교할 데이터가 부족합니다.' : `리워드 지급 완료는 하루 평균 ${num(M.act.a)}건으로, ${said(M.act.r)}`;
+    li.push('<b>순매출</b>: 비교 기간 사이에 매출 인식 기준이 바뀌어(2026-12-01) 금액 증감은 해석하지 않습니다.');
+  } else {
+    head = M.net.r == null ? '비교할 데이터가 부족합니다.' : `순매출은 하루 평균 ${w0(M.net.a)}으로, ${said(M.net.r)}`;
+    // 금액은 그대로인데 건수가 크게 움직였으면 첫 문장에서 같이 알린다
+    if (M.net.r != null && !moved(M.net.r) && M.act.r != null && Math.abs(M.act.r) >= 0.1) head += ` 다만 완료 건수는 ${dir(M.act.r)}했습니다.`;
+    if (M.net.r != null && M.act.r != null && M.per.r != null){
+      const va = Math.log(1 + M.act.r), vp = Math.log(1 + M.per.r), nv = Math.log(1 + M.net.r);
+      let why;
+      if (moved(M.act.r) && moved(M.per.r) && va * vp < 0) why = `완료 건수와 1건당 금액이 반대로 움직여 서로 상쇄됐고, ${Math.abs(va) > Math.abs(vp) ? '건수' : '금액'} 쪽 변화가 더 컸습니다.`;
+      else if (!moved(M.net.r)) why = '건수와 1건당 금액 모두 큰 변화가 없습니다.';
+      else why = `변화는 주로 ${Math.abs(va) > Math.abs(vp) ? '<b>완료 건수</b>' : '<b>1건당 금액</b>'}에서 나왔습니다.`;
+      li.push(`<b>순매출 구성</b>: 완료 건수 ${dir(M.act.r)}, 완료 1건당 순매출 ${dir(M.per.r)} (${ch(M.per)}). ${why}`);
+    }
+  }
+  // 2) 유입: 노출과 클릭률
+  let inflow = '';
+  if (moved(M.imp.r) && moved(M.ctr.r) && M.imp.r > 0 && M.ctr.r < 0) inflow = ' 노출은 늘었지만 클릭으로 이어지는 비율은 낮아졌습니다.';
+  else if (moved(M.imp.r) && moved(M.ctr.r) && M.imp.r < 0 && M.ctr.r > 0) inflow = ' 노출은 줄었지만 클릭으로 이어지는 비율은 높아졌습니다.';
+  li.push(`<b>유입</b>: 노출 ${dir(M.imp.r)}, 클릭 ${dir(M.clk.r)}. 클릭률은 ${rate(M.ctr.r)} (${ch(M.ctr)}).${inflow}`);
+  // 3) 참여와 완료율 (완료율은 좁은 범위에서 움직여 1%p를 기준으로 본다)
+  const dp = M.done.a != null && M.done.b != null ? (M.done.a - M.done.b) * 100 : null;
+  li.push(`<b>참여·완료</b>: 참여 ${dir(M.part.r)}. 완료율은 ${dp == null ? '비교할 수 없음' : Math.abs(dp) < 1 ? '비슷' : dp > 0 ? '상승' : '하락'} (${ch(M.done)}).`);
+  // 4) 7일 안의 흐름
+  const days = []; for (let i = A[0]; i <= A[1]; i++) if (D.net[i] != null) days.push(i);
+  if (days.length && (D.dates[A[0]] >= BASIS_CHANGE || D.dates[A[1]] < BASIS_CHANGE)){
+    const hi = days.reduce((x, y) => D.net[y] > D.net[x] ? y : x), lo = days.reduce((x, y) => D.net[y] < D.net[x] ? y : x);
+    li.push(`<b>7일 안의 흐름</b>: 순매출은 ${md(hi)}에 가장 높고(${won(D.net[hi])}) ${md(lo)}에 가장 낮았습니다(${won(D.net[lo])}).`);
+  }
+  // 5) 살펴볼 점: 10% 이상 나빠진 지표
+  const bad = [['imp', '노출'], ['ctr', '클릭률'], ['part', '참여'], ['act', '완료 건수']].filter(([k]) => M[k].r != null && M[k].r <= -0.1).map(([k, l]) => `${l}(${(M[k].r * 100).toFixed(1)}%)`);
+  if (!straddle && M.per.r != null && M.per.r <= -0.1) bad.push(`완료 1건당 순매출(${(M.per.r * 100).toFixed(1)}%)`);
+  li.push(bad.length ? `<b>살펴볼 점</b>: 10% 이상 떨어진 지표는 ${bad.join(', ')}입니다.` : '<b>살펴볼 점</b>: 10% 이상 떨어진 지표는 없습니다.');
+  const miss = 14 - sumOf(D.imp, B[0], A[1]).c;
+  if (miss) li.push(`<b>주의</b>: 비교한 14일 중 ${miss}일은 데이터가 없습니다.`);
+  box.innerHTML = `<div class="headline">${head}</div><ul>${li.map(x => `<li>${x}</li>`).join('')}</ul>`;
 }
 function syncInputs(){
   const a = $('startInput'), b = $('endInput'), n = D.dates.length;
@@ -586,16 +623,19 @@ function setDates(a, b){
 const getJson = f => fetch('./' + f + '?t=' + Date.now(), {cache: 'no-store'}).then(r => { if (!r.ok) throw new Error(f + ' HTTP ' + r.status); return r.json(); });
 function load(){
   $('refreshIndicator').textContent = '갱신 중…';
-  return Promise.all([getJson('data.json'), getJson('nbt.json').catch(() => null)]).then(([data, ow]) => {
-    const w = $('warn'); w.style.display = ow ? 'none' : '';
-    if (!ow){ w.textContent = '애디슨 단계별 데이터(nbt.json)가 아직 없습니다. GitHub Actions에서 Run workflow를 한 번 실행해 주세요.'; ow = {dates: [], adison: {}}; }
+  return getJson('nbt.json').then(ow => {
+    if (!ow.dates || !ow.dates.length) throw new Error('nbt.json에 데이터가 없습니다');
+    $('warn').style.display = 'none';
     const keep = D && !preset ? [D.dates[sI], D.dates[eI]] : null;
-    build(data, ow);
+    build(ow); renderTrend();
     $('dateRange').textContent = D.dates[0].replace(/-/g, '.') + ' – ' + D.dates[D.dates.length - 1].replace(/-/g, '.');
-    $('generatedAt').textContent = data.generatedAt || '–';
+    $('generatedAt').textContent = ow.generatedAt || '–';
     if (keep) setDates(...keep); else applyPreset(preset);
     $('refreshIndicator').textContent = '';
-  }).catch(e => { $('refreshIndicator').textContent = '로드 실패'; console.error(e); });
+  }).catch(e => {
+    $('refreshIndicator').textContent = '로드 실패'; console.error(e);
+    if (!D){ $('warn').style.display = ''; $('warn').textContent = '애디슨 데이터(nbt.json)를 불러오지 못했습니다. GitHub Actions 실행 결과를 확인해 주세요.'; }
+  });
 }
 $('presetSeg').addEventListener('click', ev => { const b = ev.target.closest('button'); if (b && D) applyPreset(b.dataset.p); });
 ['startInput', 'endInput'].forEach(id => $(id).addEventListener('change', () => { if (D && $('startInput').value && $('endInput').value) setDates($('startInput').value, $('endInput').value); }));
